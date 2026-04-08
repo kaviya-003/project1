@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MDA — Indian Ocean Maritime Command Center</title>
+    <meta name="description" content="Real-time Maritime Domain Awareness system for Indian Ocean EEZ monitoring, IUU fishing and smuggling detection.">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div id="app">
+
+        <!-- ===== TOP HEADER ===== -->
+        <header id="main-header">
+            <div class="header-left">
+                <div class="logo-block">
+                    <div class="logo-icon">⚓</div>
+                    <div class="logo-text">
+                        <span class="logo-title">MARITIME DOMAIN AWARENESS</span>
+                        <span class="logo-sub">Indian Ocean Command Center · Real-Time IUU & Smuggling Detection</span>
+                    </div>
+                </div>
+            </div>
+            <div class="header-center">
+                <div class="clock-block">
+                    <span class="clock-label">IST</span>
+                    <span id="live-clock" class="clock-time">--:--:--</span>
+                </div>
+                <div class="separator"></div>
+                <div class="tick-block">
+                    <span class="tick-label">SIMULATION TICK</span>
+                    <span id="tick-counter" class="tick-val">0</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="sys-status">
+                    <span class="pulse-dot"></span>
+                    <span>SYSTEM ACTIVE</span>
+                </div>
+                <div class="conn-status" id="conn-status">
+                    <span class="dot disconnected"></span>
+                    <span id="conn-label">CONNECTING…</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ===== MAIN BODY ===== -->
+        <div id="main-body">
+
+            <!-- ===== LEFT SIDEBAR ===== -->
+            <aside id="left-panel">
+
+                <!-- Summary Stats -->
+                <section class="panel-section" id="summary-section">
+                    <div class="section-title">
+                        <span class="section-icon">📊</span>
+                        Fleet Summary
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card" id="stat-total">
+                            <div class="stat-num" id="s-total">0</div>
+                            <div class="stat-lbl">Total Tracked</div>
+                        </div>
+                        <div class="stat-card green" id="stat-normal">
+                            <div class="stat-num" id="s-normal">0</div>
+                            <div class="stat-lbl">Normal</div>
+                        </div>
+                        <div class="stat-card orange" id="stat-suspicious">
+                            <div class="stat-num" id="s-suspicious">0</div>
+                            <div class="stat-lbl">Suspicious</div>
+                        </div>
+                        <div class="stat-card red" id="stat-dark">
+                            <div class="stat-num" id="s-dark">0</div>
+                            <div class="stat-lbl">Dark Vessels</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Filter Controls -->
+                <section class="panel-section">
+                    <div class="section-title">
+                        <span class="section-icon">🔍</span>
+                        Filter Display
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-chip active" id="chip-all">
+                            <input type="radio" name="filter" value="all" checked> All Vessels
+                        </label>
+                        <label class="filter-chip" id="chip-normal">
+                            <input type="radio" name="filter" value="normal"> Normal
+                        </label>
+                        <label class="filter-chip" id="chip-suspicious">
+                            <input type="radio" name="filter" value="suspicious"> Suspicious
+                        </label>
+                        <label class="filter-chip" id="chip-dark">
+                            <input type="radio" name="filter" value="dark"> Dark
+                        </label>
+                    </div>
+                </section>
+
+                <!-- Legend -->
+                <section class="panel-section">
+                    <div class="section-title">
+                        <span class="section-icon">🗂️</span>
+                        Legend
+                    </div>
+                    <div class="legend">
+                        <div class="legend-item"><span class="legend-dot blue"></span> Normal Vessel</div>
+                        <div class="legend-item"><span class="legend-dot teal"></span> Patrol / Navy</div>
+                        <div class="legend-item"><span class="legend-dot orange"></span> Suspicious — Elevated Risk</div>
+                        <div class="legend-item"><span class="legend-dot red"></span> Critical Threat</div>
+                        <div class="legend-item"><span class="legend-dot purple"></span> Dark Vessel (SAR only)</div>
+                        <div class="legend-item"><span class="legend-zone"></span> Restricted Marine Zone</div>
+                        <div class="legend-item"><span class="legend-eez"></span> India's EEZ Boundary</div>
+                    </div>
+                </section>
+
+                <!-- Selected Vessel Info -->
+                <section class="panel-section" id="vessel-info-panel" style="display:none;">
+                    <div class="section-title">
+                        <span class="section-icon">🚢</span>
+                        Vessel Details
+                    </div>
+                    <div id="vessel-info-body" class="vessel-info"></div>
+                </section>
+
+            </aside>
+
+            <!-- ===== MAP ===== -->
+            <div id="map-container">
+                <div id="map"></div>
+                <div id="map-overlay-label">INDIAN OCEAN — EEZ SURVEILLANCE ZONE</div>
+            </div>
+
+            <!-- ===== RIGHT SIDEBAR ===== -->
+            <aside id="right-panel">
+
+                <!-- Alert Counter -->
+                <div class="alert-header-bar">
+                    <span class="section-icon">🚨</span>
+                    <span class="alert-title">Live Alert Feed</span>
+                    <span class="alert-badge" id="alert-badge">0</span>
+                    <button id="clear-alerts-btn" title="Clear alerts">✕</button>
+                </div>
+
+                <!-- Alert Feed -->
+                <div id="alerts-feed"></div>
+
+            </aside>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
