@@ -1,6 +1,7 @@
 import time
 import math
 import random
+from shapely.geometry import Point, Polygon, MultiPolygon
 
 # India's approximate EEZ polygon (simplified)
 INDIA_EEZ = [
@@ -16,6 +17,27 @@ RESTRICTED_ZONE = {
     "lat_min": 14.0, "lat_max": 18.0,
     "lon_min": 68.0, "lon_max": 72.0
 }
+
+# --- Land Boundaries (to exclude vessels from land) ---
+INDIA_LAND = Polygon([
+    (23.6, 68.1), (23.0, 70.0), (20.0, 72.0), (17.5, 73.0), (14.0, 73.5), 
+    (10.0, 75.5), (8.1, 77.3), (10.0, 79.8), (13.0, 80.3), (17.0, 82.5), 
+    (20.0, 86.5), (22.5, 88.5), (25.0, 89.0), (25.0, 68.1), (23.6, 68.1)
+])
+SRI_LANKA_LAND = Polygon([
+    (9.8, 80.2), (9.0, 79.5), (5.9, 80.5), (7.5, 81.8), (9.8, 80.2)
+])
+PAKISTAN_LAND = Polygon([
+    (25.0, 61.5), (24.8, 66.5), (24.0, 67.5), (23.6, 68.1), (25.0, 68.1), (25.0, 61.5)
+])
+
+LAND_MASK = MultiPolygon([INDIA_LAND, SRI_LANKA_LAND, PAKISTAN_LAND])
+
+
+def is_land(lat, lon):
+    """Check if a point is on land."""
+    return LAND_MASK.contains(Point(lat, lon))
+
 
 # Known shipping lanes (simplified as waypoint sequences)
 SHIPPING_LANES = {
@@ -157,11 +179,21 @@ class Vessel:
             self.speed = 11 + random.uniform(-2, 2)
             self.state = "ais_intermittent" if self.is_dark else "transit"
 
-        # --- Movement ---
+        # --- Movement & Boundary Check ---
         speed_deg_s = self.speed * 0.00045
         rad = math.radians(self.heading)
-        self.lat += speed_deg_s * math.cos(rad)
-        self.lon += speed_deg_s * math.sin(rad)
+        
+        next_lat = self.lat + speed_deg_s * math.cos(rad)
+        next_lon = self.lon + speed_deg_s * math.sin(rad)
+
+        if is_land(next_lat, next_lon):
+            # COLLISION: Reverse course or stop
+            self.heading = (self.heading + 180) % 360
+            self.speed = max(1.0, self.speed * 0.5)  # slow down on "impact"
+            # Don't update position this tick, just turn around
+        else:
+            self.lat = next_lat
+            self.lon = next_lon
 
         return {
             "v_id": self.v_id,

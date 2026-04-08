@@ -2,12 +2,33 @@ import pandas as pd
 from sklearn.ensemble import IsolationForest
 import math
 import time
+from shapely.geometry import Point, Polygon, MultiPolygon
 
 # India's EEZ restricted fishing zone (Arabian Sea)
 RESTRICTED_ZONE = {
     "lat_min": 14.0, "lat_max": 18.0,
     "lon_min": 68.0, "lon_max": 72.0
 }
+
+# --- Land Boundaries (must match simulator) ---
+INDIA_LAND = Polygon([
+    (23.6, 68.1), (23.0, 70.0), (20.0, 72.0), (17.5, 73.0), (14.0, 73.5), 
+    (10.0, 75.5), (8.1, 77.3), (10.0, 79.8), (13.0, 80.3), (17.0, 82.5), 
+    (20.0, 86.5), (22.5, 88.5), (25.0, 89.0), (25.0, 68.1), (23.6, 68.1)
+])
+SRI_LANKA_LAND = Polygon([
+    (9.8, 80.2), (9.0, 79.5), (5.9, 80.5), (7.5, 81.8), (9.8, 80.2)
+])
+PAKISTAN_LAND = Polygon([
+    (25.0, 61.5), (24.8, 66.5), (24.0, 67.5), (23.6, 68.1), (25.0, 68.1), (25.0, 61.5)
+])
+LAND_MASK = MultiPolygon([INDIA_LAND, SRI_LANKA_LAND, PAKISTAN_LAND])
+
+
+def is_land(lat, lon):
+    """Check if a point is on land."""
+    return LAND_MASK.contains(Point(lat, lon))
+
 
 # Known shipping lanes (must match simulator)
 SHIPPING_LANES = {
@@ -364,8 +385,12 @@ class MLEngine:
             })
 
         # ═══════════════════════════════════════════════════
-        # SUMMARY STATISTICS
+        # SEA-ONLY FILTERING (FINAL OUTPUT PROTECTION)
         # ═══════════════════════════════════════════════════
+        alerts = [a for a in alerts if not is_land(a["lat"], a["lon"])]
+        tracked_vessels = [v for v in tracked_vessels if not is_land(v["lat"], v["lon"])]
+
+        # Update summary based on filtered data
         total = len(tracked_vessels)
         suspicious = sum(1 for v in tracked_vessels if v["status"] == "suspicious")
         normal = total - suspicious
